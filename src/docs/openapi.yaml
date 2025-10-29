@@ -1,0 +1,206 @@
+openapi: 3.0.1
+info:
+  title: Trohm API
+  version: '0.1.0'
+paths:
+  /api/auth/register:
+    post:
+      summary: Register user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: OK
+  /api/auth/login:
+    post:
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: OK
+  /api/auth/refresh:
+    post:
+      summary: Refresh JWT token using refresh cookie
+      responses:
+        '200':
+          description: Returns a new access token
+  /api/auth/logout:
+    post:
+      summary: Logout (revoke refresh token)
+      responses:
+        '200':
+          description: OK
+  /api/posts:
+    get:
+      summary: Get public feed
+      responses:
+        '200':
+          description: List of posts
+    post:
+      summary: Create a post (authenticated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                mediaUrl:
+                  type: string
+      responses:
+        '200':
+          description: Created post
+  /api/posts/{postId}/like:
+    post:
+      summary: Like a post (authenticated)
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Liked
+    delete:
+      summary: Unlike a post (authenticated)
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Unliked
+  /api/posts/{postId}/comment:
+    post:
+      summary: Create a comment on a post (authenticated)
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+      responses:
+        '200':
+          description: Comment created
+  /api/users:
+    get:
+      summary: List users
+      responses:
+        '200':
+          description: OK
+  /api/users/{id}:
+    get:
+      summary: Get user profile
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+  /api/users/{id}/follow:
+    post:
+      summary: Follow a user (authenticated)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Follow created
+    delete:
+      summary: Unfollow a user (authenticated)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Unfollowed
+  /api/users/{id}/followers:
+    get:
+      summary: List followers of a user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+  /api/users/{id}/following:
+    get:
+      summary: List users followed by a user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+  /api/messages:
+    get:
+      summary: Get inbox messages (authenticated)
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: Send a message (authenticated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipientId:
+                  type: integer
+                content:
+                  type: string
+      responses:
+        '200':
+          description: Message sent
