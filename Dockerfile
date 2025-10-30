@@ -1,33 +1,37 @@
+# Etapa 1: Builder
 FROM node:20-bullseye-slim AS builder
 
 WORKDIR /app
 
-# Install production deps in the builder
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev
+# Copiamos los archivos de dependencias
+COPY package*.json ./
 
-# Copy prisma schema and source, then generate client for the container runtime
-COPY prisma ./prisma
-COPY tsconfig.json ./
-COPY src ./src
+# 👇 Instalar TODAS las dependencias (incluye TypeScript y Prisma)
+RUN npm install
 
-# Generate Prisma client for the runtime and build
+# Copiar el resto del código fuente
+COPY . .
+
+# Generar el cliente de Prisma y compilar el proyecto TypeScript
 RUN npx prisma generate
 RUN npm run build
-RUN npm install --only=production
 
 
+# Etapa 2: Runner (Producción)
 FROM node:20-bullseye-slim AS runner
-WORKDIR /app
 
+WORKDIR /app
 ENV NODE_ENV=production
 
-# Copy production deps and built app from builder
-COPY --from=builder /app/node_modules ./node_modules
+# Copiar archivos necesarios desde el builder
+COPY package*.json ./
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
-COPY package.json ./
 
+# 👇 Instalar solo dependencias de producción
+RUN npm ci --omit=dev
+
+# Exponer puerto y definir comando de arranque
 EXPOSE 4000
 ENV PORT=4000
 
