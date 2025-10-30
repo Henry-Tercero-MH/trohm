@@ -1,0 +1,41 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = __importDefault(require("express"));
+const cors_1 = __importDefault(require("cors"));
+const swagger_ui_express_1 = __importDefault(require("swagger-ui-express"));
+const yamljs_1 = __importDefault(require("yamljs"));
+const cookie_parser_1 = __importDefault(require("cookie-parser"));
+const auth_1 = __importDefault(require("./routes/auth"));
+const posts_1 = __importDefault(require("./routes/posts"));
+const likes_1 = __importDefault(require("./routes/likes"));
+const comments_1 = __importDefault(require("./routes/comments"));
+const notifications_1 = __importDefault(require("./routes/notifications"));
+const users_1 = __importDefault(require("./routes/users"));
+const follows_1 = __importDefault(require("./routes/follows"));
+const messages_1 = __importDefault(require("./routes/messages"));
+const stories_1 = __importDefault(require("./routes/stories"));
+const swaggerDocument = yamljs_1.default.load('./src/docs/openapi.yaml');
+const app = (0, express_1.default)();
+// Allow credentialed requests (cookies) from the frontend origin
+app.use((0, cors_1.default)({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
+app.use(express_1.default.json());
+app.use((0, cookie_parser_1.default)());
+app.use('/api/auth', auth_1.default);
+app.use('/api/posts', posts_1.default);
+app.use('/api/posts', likes_1.default);
+app.use('/api/posts', comments_1.default);
+app.use('/api/notifications', notifications_1.default);
+app.use('/api/users', users_1.default);
+app.use('/api/users', follows_1.default);
+app.use('/api/messages', messages_1.default);
+app.use('/api/stories', stories_1.default);
+app.use('/api/docs', swagger_ui_express_1.default.serve, swagger_ui_express_1.default.setup(swaggerDocument));
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+exports.default = app;

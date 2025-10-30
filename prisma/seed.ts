@@ -1,5 +1,5 @@
 import prisma from '../src/prismaClient';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 
 async function main() {
   console.log('Seeding database with sample data...');
