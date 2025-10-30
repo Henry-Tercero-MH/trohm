@@ -14,7 +14,8 @@ COPY src ./src
 # Generate Prisma client for the runtime and build
 RUN npx prisma generate
 RUN npm run build
-RUN npm run dev 
+RUN npm install --only=production
+
 
 FROM node:20-bullseye-slim AS runner
 WORKDIR /app
