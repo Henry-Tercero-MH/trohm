@@ -29,20 +29,25 @@ const rawFrontend = process.env.FRONTEND_URLS || process.env.FRONTEND_URL || 'ht
 const allowedOrigins = rawFrontend.split(',').map(s => s.trim()).filter(Boolean);
 console.log('Allowed CORS origins:', allowedOrigins);
 
+// Build a reusable CORS options object so preflight uses the same configuration
+const corsOptions = {
+	origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean | string) => void) => {
+		// if no origin (eg. server-to-server, curl), allow
+		if (!origin) return callback(null, true);
+		if (allowedOrigins.includes(origin)) return callback(null, origin);
+		return callback(new Error('Not allowed by CORS'));
+	},
+	methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+	// include common headers clients may send, including the custom x-refresh-token header
+	allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'X-Refresh-Token', 'x-refresh-token'],
+	credentials: true
+};
+
 // Allow credentialed requests (cookies) from the frontend origin
-app.use(
-	cors({
-		origin: (origin, callback) => {
-			// if no origin (eg. server-to-server, curl), allow
-			if (!origin) return callback(null, true);
-			if (allowedOrigins.includes(origin)) return callback(null, origin);
-			return callback(new Error('Not allowed by CORS'));
-		},
-		methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-		allowedHeaders: ['Content-Type', 'Authorization'],
-		credentials: true
-	})
-);
+app.use(cors(corsOptions));
+
+// Allow preflight requests for all routes using the same options
+app.options('*', cors(corsOptions));
 app.use(express.json());
 app.use(cookieParser());
 
