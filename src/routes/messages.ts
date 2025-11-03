@@ -62,4 +62,28 @@ router.get('/thread/:userId', authMiddleware, async (req: any, res) => {
   }
 });
 
+// Update a message (authenticated, sender only)
+router.put('/:id', authMiddleware, async (req: any, res) => {
+  const id = Number(req.params.id);
+  const userId = req.userId as number;
+  const { content } = req.body;
+  if (!content || typeof content !== 'string') return res.status(400).json({ error: 'Content required' });
+  const msg = await prisma.message.findUnique({ where: { id } });
+  if (!msg) return res.status(404).json({ error: 'Not found' });
+  if (msg.senderId !== userId) return res.status(403).json({ error: 'Forbidden' });
+  const updated = await prisma.message.update({ where: { id }, data: { content } });
+  return res.json(updated);
+});
+
+// Delete a message (authenticated, sender only)
+router.delete('/:id', authMiddleware, async (req: any, res) => {
+  const id = Number(req.params.id);
+  const userId = req.userId as number;
+  const msg = await prisma.message.findUnique({ where: { id } });
+  if (!msg) return res.status(404).json({ error: 'Not found' });
+  if (msg.senderId !== userId) return res.status(403).json({ error: 'Forbidden' });
+  await prisma.message.delete({ where: { id } });
+  return res.json({ ok: true });
+});
+
 export default router;

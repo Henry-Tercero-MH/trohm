@@ -57,4 +57,17 @@ router.delete('/:id', authMiddleware, async (req: any, res) => {
   res.json({ ok: true });
 });
 
+// Update post (authenticated, owner only)
+router.put('/:id', authMiddleware, async (req: any, res) => {
+  const id = Number(req.params.id);
+  const { content, mediaUrl } = req.body;
+  if (!content || typeof content !== 'string' || content.trim().length === 0) return res.status(400).json({ error: 'Content required' });
+  const userId = req.userId as number;
+  const post = await prisma.post.findUnique({ where: { id } });
+  if (!post) return res.status(404).json({ error: 'Not found' });
+  if (post.authorId !== userId) return res.status(403).json({ error: 'Forbidden' });
+  const updated = await prisma.post.update({ where: { id }, data: { content: content.trim(), mediaUrl: mediaUrl || null } });
+  res.json(updated);
+});
+
 export default router;
