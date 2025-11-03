@@ -3,6 +3,11 @@ import bcrypt from 'bcryptjs';
 
 async function main() {
   console.log('Seeding database with sample data...');
+  // Prevent accidental destructive runs in production: require FORCE_SEED=true
+  if (process.env.FORCE_SEED !== 'true') {
+    console.log('FORCE_SEED not set to "true". Skipping destructive seed. To run seed set FORCE_SEED=true');
+    return;
+  }
   // Clear existing (order matters because of FKs)
   await prisma.notification.deleteMany();
   await prisma.message.deleteMany();

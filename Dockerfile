@@ -39,9 +39,18 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
-
 # Exponer puerto
-EXPOSE 3000
+EXPOSE 4000
 
-# Comando final
-CMD ["node", "dist/index.js"]
+# Copiar documentación OpenAPI generada (para Swagger) al dist en producción
+COPY --from=builder /app/src/docs ./dist/docs
+
+# Instalar Prisma CLI en la imagen final para poder ejecutar migraciones en entrypoint
+RUN npm install prisma --no-save
+
+# Copiar entrypoint y darle permisos
+COPY ./entrypoint.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
+# Comando final: entrypoint ejecutará migraciones y luego arrancará la app
+ENTRYPOINT ["./entrypoint.sh"]

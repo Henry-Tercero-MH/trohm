@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yamljs';
+import path from 'path';
+import fs from 'fs';
 
 import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth';
@@ -14,7 +16,11 @@ import followsRoutes from './routes/follows';
 import messagesRoutes from './routes/messages';
 import storiesRoutes from './routes/stories';
 
-const swaggerDocument = YAML.load('./src/docs/openapi.yaml');
+// Load Swagger/OpenAPI file in a way that works both in dev (src/) and after build (dist/)
+const possibleDistPath = path.join(__dirname, 'docs', 'openapi.yaml');
+const possibleSrcPath = path.join(process.cwd(), 'src', 'docs', 'openapi.yaml');
+const swaggerPath = fs.existsSync(possibleDistPath) ? possibleDistPath : possibleSrcPath;
+const swaggerDocument = YAML.load(swaggerPath);
 
 const app = express();
 // Allow credentialed requests (cookies) from the frontend origin
@@ -22,7 +28,8 @@ app.use(
 	cors({
 			origin: process.env.FRONTEND_URL || 'http://localhost:3000',
 			methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-		allowedHeaders: ['Content-Type', 'Authorization']
+			allowedHeaders: ['Content-Type', 'Authorization'],
+			credentials: true
 	})
 );
 app.use(express.json());

@@ -46,7 +46,7 @@ router.post('/login', (0, express_validator_1.body)('email').isEmail(), (0, expr
         console.log('[auth] login failed: bad password for', email);
         return res.status(401).json({ error: 'Invalid credentials' });
     }
-    const token = jsonwebtoken_1.default.sign({ userId: user.id }, process.env.JWT_SECRET || 'secret', { expiresIn: '7d' });
+    const token = jsonwebtoken_1.default.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
     // create refresh token stored in DB and return it in the JSON response
     const { token: refreshToken } = await createRefreshToken(user.id);
     res.json({ token, refreshToken });
@@ -70,7 +70,7 @@ router.post('/refresh', async (req, res) => {
         // if update fails, continue (we'll still issue a new token)
     }
     const { token: newRefreshToken } = await createRefreshToken(record.userId);
-    const token = jsonwebtoken_1.default.sign({ userId: record.userId }, process.env.JWT_SECRET || 'secret', { expiresIn: '7d' });
+    const token = jsonwebtoken_1.default.sign({ userId: record.userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
     // Return new access token and new refresh token in body (no httpOnly cookie used)
     res.json({ token, refreshToken: newRefreshToken });
 });

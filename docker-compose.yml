@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: trohm_dev
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: "postgresql://postgres:example@db:5432/trohm_dev"
+      JWT_SECRET: "dev_secret"
+      FRONTEND_URL: "http://localhost:3000"
+      PORT: 4000
+      FORCE_SEED: "false" # set to "true" only when you intentionally want to run the destructive seed
+    ports:
+      - "4000:4000"
+    stdin_open: true
+    tty: true
+
+volumes:
+  db-data:
+    name: trohm_db_data

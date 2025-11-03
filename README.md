@@ -27,3 +27,28 @@ Endpoints añadidos en esta etapa:
 - `DELETE /api/posts/:id` — borrar post (propietario)
 
 Swagger: `/api/docs` (ver `src/docs/openapi.yaml`)
+
+## Desarrollo local con Docker Compose
+
+He añadido un `docker-compose.yml` en la carpeta `backend/` para facilitar pruebas locales. Este `docker-compose` levanta un servicio `db` (Postgres) y `backend` (tu aplicación).
+
+Comandos rápidos:
+
+```bash
+cd backend
+docker compose up --build
+```
+
+Por defecto el `docker-compose.yml` define:
+- Postgres expuesto en el puerto local `5433` (mapea el `5432` del contenedor)
+- Backend en `4000`
+- `DATABASE_URL` configurado apuntando al servicio `db`
+
+El `entrypoint` de la imagen ejecuta `npx prisma migrate deploy` antes de arrancar la app. El seed es destructivo y requiere `FORCE_SEED=true` para ejecutarse; ejemplo para ejecutar seed manualmente:
+
+```bash
+docker compose run --rm -e FORCE_SEED=true backend sh -c "npm run seed"
+```
+
+Si prefieres que prepare una versión que espere activamente a que Postgres esté listo antes de ejecutar migraciones (wait-for-it / healthcheck), puedo añadirlo.
+

@@ -4,14 +4,25 @@ dotenv.config();
 import http from 'http';
 import app from './app';
 import { Server } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import prisma from './prismaClient';
 
 const PORT = process.env.PORT || 4000;
 
+// Require JWT_SECRET in production to avoid insecure default
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production');
+}
+
 const server = http.createServer(app);
 const io = new Server(server, {
+  // increase ping intervals to be more tolerant of slow networks
+  pingInterval: 25000,
+  pingTimeout: 60000,
   cors: {
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-    methods: ['GET', 'POST']
+    methods: ['GET', 'POST'],
+    credentials: true
   }
 });
 
@@ -19,9 +30,9 @@ io.on('connection', (socket) => {
   // try to authenticate socket via handshake auth token
   try {
     const token = socket.handshake.auth?.token as string | undefined;
+    console.log(`Socket ${socket.id} handshake token present: ${!!token}`);
     if (token) {
-      const jwt = require('jsonwebtoken');
-      const payload = jwt.verify(token, process.env.JWT_SECRET || 'secret') as any;
+      const payload = jwt.verify(token, process.env.JWT_SECRET as string) as any;
       const userId = payload.userId;
       if (userId) {
         const room = `user:${userId}`;
@@ -29,13 +40,14 @@ io.on('connection', (socket) => {
         console.log(`Socket ${socket.id} joined room ${room}`);
       }
     }
-  } catch (err) {
+  } catch (err: any) {
+    console.log(`Socket ${socket.id} token verification failed:`, err?.message || err);
     // invalid token — still allow connection but not joined to user room
   }
 
   console.log('Socket connected:', socket.id);
-  socket.on('disconnect', () => {
-    console.log('Socket disconnected:', socket.id);
+  socket.on('disconnect', (reason) => {
+    console.log('Socket disconnected:', socket.id, 'reason:', reason);
   });
 });
 
@@ -45,3 +57,27 @@ app.set('io', io);
 server.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });
+
+// Graceful shutdown: close server, sockets and Prisma on termination signals
+const gracefulShutdown = async (signal: string) => {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  try {
+    io.close();
+    server.close(async (err) => {
+      if (err) console.error('Error closing server:', err);
+      try {
+        await prisma.$disconnect();
+        console.log('Prisma disconnected');
+      } catch (e) {
+        console.error('Error disconnecting Prisma', e);
+      }
+      process.exit(0);
+    });
+  } catch (e) {
+    console.error('Error during shutdown', e);
+    process.exit(1);
+  }
+};
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
