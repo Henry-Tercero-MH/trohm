@@ -16,12 +16,23 @@ if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET must be set in production');
 }
 const server = http_1.default.createServer(app_1.default);
+// Build whitelist for Socket.IO from FRONTEND_URLS or FRONTEND_URL
+const rawFrontend = process.env.FRONTEND_URLS || process.env.FRONTEND_URL || 'http://localhost:3000';
+const allowedOrigins = rawFrontend.split(',').map(s => s.trim()).filter(Boolean);
+console.log('Socket.IO allowed origins:', allowedOrigins);
 const io = new socket_io_1.Server(server, {
     // increase ping intervals to be more tolerant of slow networks
     pingInterval: 25000,
     pingTimeout: 60000,
     cors: {
-        origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+        origin: (origin, callback) => {
+            // allow non-browser (no origin) requests
+            if (!origin)
+                return callback(null, true);
+            if (allowedOrigins.includes(origin))
+                return callback(null, origin);
+            return callback(new Error('Not allowed by CORS'));
+        },
         methods: ['GET', 'POST'],
         credentials: true
     }

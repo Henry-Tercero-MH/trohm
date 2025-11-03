@@ -25,9 +25,20 @@ const possibleSrcPath = path_1.default.join(process.cwd(), 'src', 'docs', 'opena
 const swaggerPath = fs_1.default.existsSync(possibleDistPath) ? possibleDistPath : possibleSrcPath;
 const swaggerDocument = yamljs_1.default.load(swaggerPath);
 const app = (0, express_1.default)();
+// Build whitelist from FRONTEND_URL or FRONTEND_URLS env var (comma separated)
+const rawFrontend = process.env.FRONTEND_URLS || process.env.FRONTEND_URL || 'http://localhost:3000';
+const allowedOrigins = rawFrontend.split(',').map(s => s.trim()).filter(Boolean);
+console.log('Allowed CORS origins:', allowedOrigins);
 // Allow credentialed requests (cookies) from the frontend origin
 app.use((0, cors_1.default)({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: (origin, callback) => {
+        // if no origin (eg. server-to-server, curl), allow
+        if (!origin)
+            return callback(null, true);
+        if (allowedOrigins.includes(origin))
+            return callback(null, origin);
+        return callback(new Error('Not allowed by CORS'));
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
