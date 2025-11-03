@@ -34,7 +34,25 @@ const corsOptions = {
 	origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean | string) => void) => {
 		// if no origin (eg. server-to-server, curl), allow
 		if (!origin) return callback(null, true);
-		if (allowedOrigins.includes(origin)) return callback(null, origin);
+		// Normalize and compare hosts so entries like 'tr0hm.vercel.app' or 'https://tr0hm.vercel.app'
+		// both match. This is more tolerant for env var formats.
+		try {
+			const reqHost = new URL(origin).host;
+			for (const a of allowedOrigins) {
+				// allowed entry may be a full origin or just a host
+				let allowedHost = a;
+				try {
+					if (a.includes('://')) allowedHost = new URL(a).host;
+				} catch (e) {
+					// fall back to raw value
+					allowedHost = a;
+				}
+				if (allowedHost === reqHost) return callback(null, origin);
+			}
+		} catch (e) {
+			console.warn('CORS origin parse failed for', origin, String(e));
+		}
+		console.warn('CORS denied origin:', origin, 'allowed:', allowedOrigins);
 		return callback(new Error('Not allowed by CORS'));
 	},
 	methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
