@@ -63,4 +63,31 @@ router.get('/thread/:userId', auth_1.default, async (req, res) => {
         return res.status(500).json({ error: 'Could not fetch thread' });
     }
 });
+// Update a message (authenticated, sender only)
+router.put('/:id', auth_1.default, async (req, res) => {
+    const id = Number(req.params.id);
+    const userId = req.userId;
+    const { content } = req.body;
+    if (!content || typeof content !== 'string')
+        return res.status(400).json({ error: 'Content required' });
+    const msg = await prismaClient_1.default.message.findUnique({ where: { id } });
+    if (!msg)
+        return res.status(404).json({ error: 'Not found' });
+    if (msg.senderId !== userId)
+        return res.status(403).json({ error: 'Forbidden' });
+    const updated = await prismaClient_1.default.message.update({ where: { id }, data: { content } });
+    return res.json(updated);
+});
+// Delete a message (authenticated, sender only)
+router.delete('/:id', auth_1.default, async (req, res) => {
+    const id = Number(req.params.id);
+    const userId = req.userId;
+    const msg = await prismaClient_1.default.message.findUnique({ where: { id } });
+    if (!msg)
+        return res.status(404).json({ error: 'Not found' });
+    if (msg.senderId !== userId)
+        return res.status(403).json({ error: 'Forbidden' });
+    await prismaClient_1.default.message.delete({ where: { id } });
+    return res.json({ ok: true });
+});
 exports.default = router;

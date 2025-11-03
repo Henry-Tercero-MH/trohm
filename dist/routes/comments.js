@@ -54,4 +54,33 @@ router.post('/:postId/comments', auth_1.default, (0, express_validator_1.body)('
     }
     res.json(comment);
 });
+// Update a comment (authenticated, owner only)
+router.put('/:postId/:commentId', auth_1.default, (0, express_validator_1.body)('content').isLength({ min: 1 }), async (req, res) => {
+    const errors = (0, express_validator_1.validationResult)(req);
+    if (!errors.isEmpty())
+        return res.status(400).json({ errors: errors.array() });
+    const postId = Number(req.params.postId);
+    const commentId = Number(req.params.commentId);
+    const userId = req.userId;
+    const comment = await prismaClient_1.default.comment.findUnique({ where: { id: commentId } });
+    if (!comment || comment.postId !== postId)
+        return res.status(404).json({ error: 'Not found' });
+    if (comment.authorId !== userId)
+        return res.status(403).json({ error: 'Forbidden' });
+    const updated = await prismaClient_1.default.comment.update({ where: { id: commentId }, data: { content: req.body.content } });
+    res.json(updated);
+});
+// Delete a comment (authenticated, owner only)
+router.delete('/:postId/:commentId', auth_1.default, async (req, res) => {
+    const postId = Number(req.params.postId);
+    const commentId = Number(req.params.commentId);
+    const userId = req.userId;
+    const comment = await prismaClient_1.default.comment.findUnique({ where: { id: commentId } });
+    if (!comment || comment.postId !== postId)
+        return res.status(404).json({ error: 'Not found' });
+    if (comment.authorId !== userId)
+        return res.status(403).json({ error: 'Forbidden' });
+    await prismaClient_1.default.comment.delete({ where: { id: commentId } });
+    res.json({ ok: true });
+});
 exports.default = router;

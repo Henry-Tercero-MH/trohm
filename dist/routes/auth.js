@@ -49,6 +49,18 @@ router.post('/login', (0, express_validator_1.body)('email').isEmail(), (0, expr
     const token = jsonwebtoken_1.default.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
     // create refresh token stored in DB and return it in the JSON response
     const { token: refreshToken } = await createRefreshToken(user.id);
+    // set refresh token as httpOnly secure cookie as well as return it in body for compatibility
+    try {
+        res.cookie('refreshToken', refreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'none',
+            maxAge: 60 * 24 * 60 * 60 * 1000 // 60 days
+        });
+    }
+    catch (e) {
+        // ignore cookie set failures
+    }
     res.json({ token, refreshToken });
 });
 // refresh token endpoint: reads cookie
@@ -56,6 +68,9 @@ router.post('/refresh', async (req, res) => {
     // Accept refresh token from body, header or cookie (body preferred)
     const cookies = req.cookies;
     const r = (req.body && req.body.refreshToken) || req.headers['x-refresh-token'] || cookies?.refreshToken || (req.headers.authorization ? req.headers.authorization.split(' ')[1] : undefined);
+    // helpful diagnostics for cross-device/debugging
+    console.log('[auth] POST /refresh - origin:', req.get('origin'), 'ip:', req.ip);
+    console.log('[auth] POST /refresh - sources: body:', !!(req.body && req.body.refreshToken), 'header x-refresh-token:', !!req.headers['x-refresh-token'], 'cookie:', !!cookies?.refreshToken, 'authorization header:', !!req.headers.authorization);
     console.log('[auth] POST /refresh token-present:', !!r);
     if (!r)
         return res.status(401).json({ error: 'No refresh token' });
@@ -71,7 +86,17 @@ router.post('/refresh', async (req, res) => {
     }
     const { token: newRefreshToken } = await createRefreshToken(record.userId);
     const token = jsonwebtoken_1.default.sign({ userId: record.userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    // Return new access token and new refresh token in body (no httpOnly cookie used)
+    // set the new refresh token as httpOnly cookie too
+    try {
+        res.cookie('refreshToken', newRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'none',
+            maxAge: 60 * 24 * 60 * 60 * 1000
+        });
+    }
+    catch (e) { }
+    // Return new access token and new refresh token in body
     res.json({ token, refreshToken: newRefreshToken });
 });
 // logout: revoke refresh token
@@ -82,6 +107,11 @@ router.post('/logout', async (req, res) => {
     if (r) {
         await prismaClient_1.default.refreshToken.updateMany({ where: { token: r }, data: { revoked: true } });
     }
+    // clear cookie as well
+    try {
+        res.clearCookie('refreshToken');
+    }
+    catch (e) { }
     res.json({ ok: true });
 });
 // GET /me - return current user (protected)

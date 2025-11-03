@@ -29,20 +29,46 @@ const app = (0, express_1.default)();
 const rawFrontend = process.env.FRONTEND_URLS || process.env.FRONTEND_URL || 'http://localhost:3000';
 const allowedOrigins = rawFrontend.split(',').map(s => s.trim()).filter(Boolean);
 console.log('Allowed CORS origins:', allowedOrigins);
-// Allow credentialed requests (cookies) from the frontend origin
-app.use((0, cors_1.default)({
+// Build a reusable CORS options object so preflight uses the same configuration
+const corsOptions = {
     origin: (origin, callback) => {
         // if no origin (eg. server-to-server, curl), allow
         if (!origin)
             return callback(null, true);
-        if (allowedOrigins.includes(origin))
-            return callback(null, origin);
+        // Normalize and compare hosts so entries like 'tr0hm.vercel.app' or 'https://tr0hm.vercel.app'
+        // both match. This is more tolerant for env var formats.
+        try {
+            const reqHost = new URL(origin).host;
+            for (const a of allowedOrigins) {
+                // allowed entry may be a full origin or just a host
+                let allowedHost = a;
+                try {
+                    if (a.includes('://'))
+                        allowedHost = new URL(a).host;
+                }
+                catch (e) {
+                    // fall back to raw value
+                    allowedHost = a;
+                }
+                if (allowedHost === reqHost)
+                    return callback(null, origin);
+            }
+        }
+        catch (e) {
+            console.warn('CORS origin parse failed for', origin, String(e));
+        }
+        console.warn('CORS denied origin:', origin, 'allowed:', allowedOrigins);
         return callback(new Error('Not allowed by CORS'));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    // include common headers clients may send, including the custom x-refresh-token header
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'X-Refresh-Token', 'x-refresh-token'],
     credentials: true
-}));
+};
+// Allow credentialed requests (cookies) from the frontend origin
+app.use((0, cors_1.default)(corsOptions));
+// Allow preflight requests for all routes using the same options
+app.options('*', (0, cors_1.default)(corsOptions));
 app.use(express_1.default.json());
 app.use((0, cookie_parser_1.default)());
 app.use('/api/auth', auth_1.default);

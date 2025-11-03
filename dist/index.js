@@ -29,8 +29,25 @@ const io = new socket_io_1.Server(server, {
             // allow non-browser (no origin) requests
             if (!origin)
                 return callback(null, true);
-            if (allowedOrigins.includes(origin))
-                return callback(null, origin);
+            try {
+                const reqHost = new URL(origin).host;
+                for (const a of allowedOrigins) {
+                    let allowedHost = a;
+                    try {
+                        if (a.includes('://'))
+                            allowedHost = new URL(a).host;
+                    }
+                    catch (e) {
+                        allowedHost = a;
+                    }
+                    if (allowedHost === reqHost)
+                        return callback(null, origin);
+                }
+            }
+            catch (e) {
+                console.warn('Socket.IO CORS origin parse failed for', origin, String(e));
+            }
+            console.warn('Socket.IO CORS denied origin:', origin, 'allowed:', allowedOrigins);
             return callback(new Error('Not allowed by CORS'));
         },
         methods: ['GET', 'POST'],
