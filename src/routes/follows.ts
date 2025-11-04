@@ -14,7 +14,8 @@ router.post('/:id/follow', authMiddleware, async (req: any, res) => {
     const f = await prisma.follow.create({ data: { followerId, followedId } });
     res.json({ ok: true, followId: f.id });
   } catch (e) {
-    res.status(409).json({ error: 'Already following or invalid' });
+    console.error('follow create error', e);
+    res.status(409).json({ error: 'Already following or invalid', details: String(e) });
   }
 });
 
@@ -49,9 +50,12 @@ router.get('/:id/follow-status', async (req: any, res) => {
       // invalid token -> treat as unauthenticated
     }
   }
-  if (!followerId) return res.json({ following: false });
+  if (!followerId) return res.json({ status: 'none' });
   const exists = await prisma.follow.findFirst({ where: { followerId, followedId: id } });
-  res.json({ following: !!exists });
+  // Return a status string so frontend can show requested/following states.
+  // Currently this app treats all creates as immediate following (no pending request workflow),
+  // so we return 'following' if a relation exists, otherwise 'none'.
+  res.json({ status: exists ? 'following' : 'none' });
 });
 
 // POST /api/users/:id/request
@@ -64,7 +68,21 @@ router.post('/:id/request', authMiddleware, async (req: any, res) => {
     const f = await prisma.follow.create({ data: { followerId, followedId } });
     res.json({ ok: true, followId: f.id });
   } catch (e) {
-    res.status(409).json({ error: 'Already following or invalid' });
+    console.error('request create error', e);
+    res.status(409).json({ error: 'Already following or invalid', details: String(e) });
+  }
+});
+
+// DELETE /api/users/:id/request - cancel a follow/request (alias for unfollow)
+router.delete('/:id/request', authMiddleware, async (req: any, res) => {
+  const followerId = req.userId as number;
+  const followedId = Number(req.params.id);
+  try {
+    await prisma.follow.deleteMany({ where: { followerId, followedId } });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('cancel request error', e);
+    res.status(500).json({ error: 'Could not cancel request', details: String(e) });
   }
 });
 
