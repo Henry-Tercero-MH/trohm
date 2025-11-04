@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import prisma from '../prismaClient';
+import { sendPushToUser } from '../webPush';
 import authMiddleware from '../middleware/auth';
 
 const router = Router();
@@ -25,10 +26,11 @@ router.post('/', authMiddleware, async (req: any, res) => {
   try {
     const message = await prisma.message.create({ data: { senderId, recipientId: rid, content } });
 
-    // notify recipient
-    await prisma.notification.create({ data: { userId: rid, type: 'message', payload: { messageId: message.id, from: senderId } } });
-    const io = req.app.get('io');
-    if (io) io.to(`user:${rid}`).emit('notification', { type: 'message', from: senderId, messageId: message.id });
+  // notify recipient
+  await prisma.notification.create({ data: { userId: rid, type: 'message', payload: { messageId: message.id, from: senderId } } });
+  const io = req.app.get('io');
+  if (io) io.to(`user:${rid}`).emit('notification', { type: 'message', from: senderId, messageId: message.id });
+  try { sendPushToUser(rid, { title: 'Nuevo mensaje', body: (message.content || '').slice(0, 80), data: { type: 'message', messageId: message.id, from: senderId } }); } catch (e) {}
 
     return res.json(message);
   } catch (err: any) {

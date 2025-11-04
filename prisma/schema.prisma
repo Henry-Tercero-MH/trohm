@@ -114,3 +114,12 @@ model Story {
 
   @@index([authorId])
 }
+
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    Int?
+  endpoint  String   @unique
+  keys      Json
+  createdAt DateTime @default(now())
+}

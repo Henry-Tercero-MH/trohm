@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import prisma from '../prismaClient';
+import { sendPushToUser } from '../webPush';
 import authMiddleware from '../middleware/auth';
 import { body, validationResult } from 'express-validator';
 
@@ -29,9 +30,11 @@ router.post('/:postId', authMiddleware, body('content').isLength({ min: 1 }), as
 
   const post = await prisma.post.findUnique({ where: { id: postId } });
   if (post && post.authorId !== userId) {
-    await prisma.notification.create({ data: { userId: post.authorId, type: 'comment', payload: { postId, commentId: comment.id, userId } } });
-    const io = req.app.get('io');
-    if (io) io.to(`user:${post.authorId}`).emit('notification', { type: 'comment', postId, commentId: comment.id, from: userId });
+  await prisma.notification.create({ data: { userId: post.authorId, type: 'comment', payload: { postId, commentId: comment.id, userId } } });
+  const io = req.app.get('io');
+  if (io) io.to(`user:${post.authorId}`).emit('notification', { type: 'comment', postId, commentId: comment.id, from: userId });
+  // attempt to send web push as well (if user has subscriptions)
+  try { sendPushToUser(post.authorId, { title: 'Nuevo comentario', body: `${req.body.content?.slice?.(0, 80) || 'Tienes un nuevo comentario'}`, data: { type: 'comment', postId, commentId: comment.id, from: userId } }); } catch (e) {}
   }
 
   res.json(comment);
