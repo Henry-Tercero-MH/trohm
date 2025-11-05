@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const prismaClient_1 = __importDefault(require("../prismaClient"));
+const webPush_1 = require("../webPush");
 const auth_1 = __importDefault(require("../middleware/auth"));
 const router = (0, express_1.Router)();
 // GET /api/messages - inbox for authenticated user
@@ -31,6 +32,10 @@ router.post('/', auth_1.default, async (req, res) => {
         const io = req.app.get('io');
         if (io)
             io.to(`user:${rid}`).emit('notification', { type: 'message', from: senderId, messageId: message.id });
+        try {
+            (0, webPush_1.sendPushToUser)(rid, { title: 'Nuevo mensaje', body: (message.content || '').slice(0, 80), data: { type: 'message', messageId: message.id, from: senderId } });
+        }
+        catch (e) { }
         return res.json(message);
     }
     catch (err) {

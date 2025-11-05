@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const prismaClient_1 = __importDefault(require("../prismaClient"));
+const webPush_1 = require("../webPush");
 const auth_1 = __importDefault(require("../middleware/auth"));
 const router = (0, express_1.Router)();
 // GET whether current user liked a post
@@ -30,6 +31,10 @@ router.post('/:postId/like', auth_1.default, async (req, res) => {
         const io = req.app.get('io');
         if (io)
             io.to(`user:${post.authorId}`).emit('notification', { type: 'like', postId, from: userId });
+        try {
+            (0, webPush_1.sendPushToUser)(post.authorId, { title: 'Nuevo like', body: 'Alguien le dio like a tu publicación', data: { type: 'like', postId, from: userId } });
+        }
+        catch (e) { }
     }
     res.json({ ok: true, likeId: like.id });
 });

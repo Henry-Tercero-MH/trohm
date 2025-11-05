@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const prismaClient_1 = __importDefault(require("../prismaClient"));
+const webPush_1 = require("../webPush");
 const auth_1 = __importDefault(require("../middleware/auth"));
 const express_validator_1 = require("express-validator");
 const router = (0, express_1.Router)();
@@ -34,6 +35,11 @@ router.post('/:postId', auth_1.default, (0, express_validator_1.body)('content')
         const io = req.app.get('io');
         if (io)
             io.to(`user:${post.authorId}`).emit('notification', { type: 'comment', postId, commentId: comment.id, from: userId });
+        // attempt to send web push as well (if user has subscriptions)
+        try {
+            (0, webPush_1.sendPushToUser)(post.authorId, { title: 'Nuevo comentario', body: `${req.body.content?.slice?.(0, 80) || 'Tienes un nuevo comentario'}`, data: { type: 'comment', postId, commentId: comment.id, from: userId } });
+        }
+        catch (e) { }
     }
     res.json(comment);
 });
