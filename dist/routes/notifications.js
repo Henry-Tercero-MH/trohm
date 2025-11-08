@@ -13,6 +13,12 @@ router.get('/', auth_1.default, async (req, res) => {
     const notifications = await prismaClient_1.default.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
     res.json(notifications);
 });
+// GET /api/notifications/unread - count unread notifications
+router.get('/unread', auth_1.default, async (req, res) => {
+    const userId = req.userId;
+    const count = await prismaClient_1.default.notification.count({ where: { userId, read: false } });
+    res.json({ count });
+});
 // POST /api/notifications/:id/read - mark a notification as read
 router.post('/:id/read', auth_1.default, async (req, res) => {
     const userId = req.userId;

@@ -12,6 +12,20 @@ router.post('/:id/follow', authMiddleware, async (req: any, res) => {
   if (followerId === followedId) return res.status(400).json({ error: 'Cannot follow yourself' });
   try {
     const f = await prisma.follow.create({ data: { followerId, followedId } });
+    
+    // Create notification for the followed user
+    await prisma.notification.create({ 
+      data: { 
+        userId: followedId, 
+        type: 'follow', 
+        payload: { followerId } 
+      } 
+    });
+    
+    // Emit socket event
+    const io = req.app.get('io');
+    if (io) io.to(`user:${followedId}`).emit('notification', { type: 'follow', from: followerId });
+    
     res.json({ ok: true, followId: f.id });
   } catch (e) {
     console.error('follow create error', e);
@@ -66,6 +80,20 @@ router.post('/:id/request', authMiddleware, async (req: any, res) => {
   if (followerId === followedId) return res.status(400).json({ error: 'Cannot follow yourself' });
   try {
     const f = await prisma.follow.create({ data: { followerId, followedId } });
+    
+    // Create notification for the followed user
+    await prisma.notification.create({ 
+      data: { 
+        userId: followedId, 
+        type: 'follow', 
+        payload: { followerId } 
+      } 
+    });
+    
+    // Emit socket event
+    const io = req.app.get('io');
+    if (io) io.to(`user:${followedId}`).emit('notification', { type: 'follow', from: followerId });
+    
     res.json({ ok: true, followId: f.id });
   } catch (e) {
     console.error('request create error', e);

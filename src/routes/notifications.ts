@@ -11,6 +11,13 @@ router.get('/', authMiddleware, async (req: any, res) => {
   res.json(notifications);
 });
 
+// GET /api/notifications/unread - count unread notifications
+router.get('/unread', authMiddleware, async (req: any, res) => {
+  const userId = req.userId as number;
+  const count = await prisma.notification.count({ where: { userId, read: false } });
+  res.json({ count });
+});
+
 // POST /api/notifications/:id/read - mark a notification as read
 router.post('/:id/read', authMiddleware, async (req: any, res) => {
   const userId = req.userId as number;
