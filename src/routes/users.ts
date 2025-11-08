@@ -6,14 +6,14 @@ const router = Router();
 
 // GET /api/users - list users
 router.get('/', async (req, res) => {
-  const users = await prisma.user.findMany({ select: { id: true, username: true, bio: true, avatarUrl: true, createdAt: true } });
+  const users = await prisma.user.findMany({ select: { id: true, username: true, bio: true, avatarUrl: true, isOnline: true, lastSeen: true, createdAt: true } });
   res.json(users);
 });
 
 // GET /api/users/:id - get public profile
 router.get('/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, bio: true, avatarUrl: true, createdAt: true } });
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, bio: true, avatarUrl: true, isOnline: true, lastSeen: true, createdAt: true } });
   if (!user) return res.status(404).json({ error: 'Not found' });
   res.json(user);
 });

@@ -102,13 +102,25 @@ router.post('/refresh', async (req, res) => {
 });
 
 // logout: revoke refresh token
-router.post('/logout', async (req, res) => {
+router.post('/logout', authMiddleware, async (req: any, res) => {
   // Accept refresh token from body or header for logout and revoke it
   const cookies = req.cookies as any;
   const r = (req.body && req.body.refreshToken) || (req.headers['x-refresh-token'] as string | undefined) || (cookies?.refreshToken as string | undefined) || (req.headers.authorization ? (req.headers.authorization as string).split(' ')[1] : undefined);
   if (r) {
     await prisma.refreshToken.updateMany({ where: { token: r }, data: { revoked: true } });
   }
+  
+  // Set user as offline
+  const userId = req.userId as number | undefined;
+  if (userId) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { isOnline: false, lastSeen: new Date() }
+    }).catch(() => {
+      // Ignore errors
+    });
+  }
+  
   // clear cookie as well
   try { res.clearCookie('refreshToken'); } catch (e) {}
   res.json({ ok: true });
@@ -118,7 +130,7 @@ router.post('/logout', async (req, res) => {
 router.get('/me', authMiddleware, async (req: any, res) => {
   const id = req.userId as number | undefined;
   if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, email: true, bio: true, avatarUrl: true, createdAt: true } });
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, email: true, bio: true, avatarUrl: true, isOnline: true, lastSeen: true, createdAt: true } });
   if (!user) return res.status(404).json({ error: 'Not found' });
   res.json(user);
 });

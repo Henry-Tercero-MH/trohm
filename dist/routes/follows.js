@@ -19,7 +19,8 @@ router.post('/:id/follow', auth_1.default, async (req, res) => {
         res.json({ ok: true, followId: f.id });
     }
     catch (e) {
-        res.status(409).json({ error: 'Already following or invalid' });
+        console.error('follow create error', e);
+        res.status(409).json({ error: 'Already following or invalid', details: String(e) });
     }
 });
 // DELETE /api/users/:id/follow - unfollow
@@ -53,9 +54,12 @@ router.get('/:id/follow-status', async (req, res) => {
         }
     }
     if (!followerId)
-        return res.json({ following: false });
+        return res.json({ status: 'none' });
     const exists = await prismaClient_1.default.follow.findFirst({ where: { followerId, followedId: id } });
-    res.json({ following: !!exists });
+    // Return a status string so frontend can show requested/following states.
+    // Currently this app treats all creates as immediate following (no pending request workflow),
+    // so we return 'following' if a relation exists, otherwise 'none'.
+    res.json({ status: exists ? 'following' : 'none' });
 });
 // POST /api/users/:id/request
 // Some frontends call a "request" endpoint for following; alias it to follow behavior.
@@ -69,7 +73,21 @@ router.post('/:id/request', auth_1.default, async (req, res) => {
         res.json({ ok: true, followId: f.id });
     }
     catch (e) {
-        res.status(409).json({ error: 'Already following or invalid' });
+        console.error('request create error', e);
+        res.status(409).json({ error: 'Already following or invalid', details: String(e) });
+    }
+});
+// DELETE /api/users/:id/request - cancel a follow/request (alias for unfollow)
+router.delete('/:id/request', auth_1.default, async (req, res) => {
+    const followerId = req.userId;
+    const followedId = Number(req.params.id);
+    try {
+        await prismaClient_1.default.follow.deleteMany({ where: { followerId, followedId } });
+        res.json({ ok: true });
+    }
+    catch (e) {
+        console.error('cancel request error', e);
+        res.status(500).json({ error: 'Could not cancel request', details: String(e) });
     }
 });
 // GET /api/users/:id/following

@@ -9,13 +9,13 @@ const auth_1 = __importDefault(require("../middleware/auth"));
 const router = (0, express_1.Router)();
 // GET /api/users - list users
 router.get('/', async (req, res) => {
-    const users = await prismaClient_1.default.user.findMany({ select: { id: true, username: true, bio: true, avatarUrl: true, createdAt: true } });
+    const users = await prismaClient_1.default.user.findMany({ select: { id: true, username: true, bio: true, avatarUrl: true, isOnline: true, lastSeen: true, createdAt: true } });
     res.json(users);
 });
 // GET /api/users/:id - get public profile
 router.get('/:id', async (req, res) => {
     const id = Number(req.params.id);
-    const user = await prismaClient_1.default.user.findUnique({ where: { id }, select: { id: true, username: true, bio: true, avatarUrl: true, createdAt: true } });
+    const user = await prismaClient_1.default.user.findUnique({ where: { id }, select: { id: true, username: true, bio: true, avatarUrl: true, isOnline: true, lastSeen: true, createdAt: true } });
     if (!user)
         return res.status(404).json({ error: 'Not found' });
     res.json(user);

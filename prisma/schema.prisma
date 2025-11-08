@@ -16,6 +16,8 @@ model User {
   password          String
   bio               String?
   avatarUrl         String?
+  isOnline          Boolean            @default(false)
+  lastSeen          DateTime?
   posts             Post[]
   stories           Story[]
   comments          Comment[]
